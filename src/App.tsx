@@ -10620,7 +10620,7 @@ export default function App() {
       {/* Global Synchronized Wallpaper Background Layer (All Views: Lobby, Setup, Config, Preset, Context, Story) */}
       <div
         aria-hidden="true"
-        className="app-bg-layer pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-[#060a14]"
+        className="app-bg-layer fixed inset-0 -z-10 pointer-events-none overflow-hidden select-none bg-[#060a14]"
       >
         {globalBgUrlToRender && (
           <img
@@ -10629,11 +10629,7 @@ export default function App() {
             decoding="async"
             loading="eager"
             fetchPriority="high"
-            className={`h-full w-full object-cover object-center transition-all duration-300 ${
-              isLobby
-                ? ''
-                : 'scale-[1.03] blur-[3px] brightness-[0.86] contrast-[0.98]'
-            }`}
+            className="w-full h-full object-cover object-center"
           />
         )}
         {/* User-adjustable Darkness Overlay (0%–80% on Home; protective readability veil on inner text-heavy screens) */}

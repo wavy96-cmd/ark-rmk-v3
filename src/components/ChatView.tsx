@@ -647,7 +647,7 @@ const TurnAttachedImageItem = memo(function TurnAttachedImageItem({
               }}
               aria-label="Gỡ ảnh đính kèm này"
               title="Gỡ ảnh đính kèm này (giữ nguyên trang truyện)"
-              className="absolute top-2 right-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#090f1b]/88 text-rose-200 shadow-md ring-1 ring-rose-400/55 backdrop-blur-sm transition-all hover:bg-rose-600 hover:text-white active:scale-95"
+              className="absolute top-2 right-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/90 text-rose-200 shadow-md ring-1 ring-rose-400/55 transition-all hover:bg-rose-600 hover:text-white active:scale-95"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -704,7 +704,7 @@ const TurnAttachedImageItem = memo(function TurnAttachedImageItem({
           <span>{isLoading ? 'Đang tải...' : 'Khôi phục...'}</span>
         </div>
       )}
-      <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-md bg-[#090f1b]/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-100 ring-1 ring-white/15 backdrop-blur-sm">
+      <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-md bg-slate-950/90 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-100 ring-1 ring-white/15">
         {index + 1}/{total}
       </span>
       {onRemoveOne && (
@@ -716,7 +716,7 @@ const TurnAttachedImageItem = memo(function TurnAttachedImageItem({
           }}
           aria-label={`Gỡ ảnh đính kèm #${index + 1}`}
           title={`Gỡ ảnh #${index + 1} (giữ nguyên trang truyện)`}
-          className="absolute top-1.5 right-1.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#090f1b]/88 text-rose-200 shadow-md ring-1 ring-rose-400/55 backdrop-blur-sm transition-all hover:bg-rose-600 hover:text-white active:scale-95"
+          className="absolute top-1.5 right-1.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/90 text-rose-200 shadow-md ring-1 ring-rose-400/55 transition-all hover:bg-rose-600 hover:text-white active:scale-95"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -726,7 +726,7 @@ const TurnAttachedImageItem = memo(function TurnAttachedImageItem({
         onClick={() => onDownload(source, filename)}
         aria-label={`Tải ảnh ${index + 1} về máy`}
         title="Tải ảnh về máy"
-        className="absolute right-1.5 bottom-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#090f1b]/82 text-slate-200 ring-1 ring-white/15 backdrop-blur-sm transition-colors hover:bg-sky-500/30 hover:text-white"
+        className="absolute right-1.5 bottom-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-950/90 text-slate-200 ring-1 ring-white/15 transition-colors hover:bg-sky-500/30 hover:text-white"
       >
         <Download className="h-3.5 w-3.5" />
       </button>
@@ -6139,13 +6139,13 @@ export const ChatView = memo(function ChatView({
       {/* Turn Content */}
       <div ref={readingFrameRef} className="scroll-mt-4">
       {!currentTurn ? (
-        <div className="ark-panel-surface rounded-2xl p-6 text-sm text-slate-300">
+        <div className="rounded-2xl border border-slate-300/15 bg-slate-950/90 p-6 text-sm text-slate-300 shadow-[0_8px_20px_-14px_rgba(2,6,20,0.72)]">
           Chưa có lượt nào. Nhập file Save (.json) hoặc nhập lượt gọi mới bên dưới.
         </div>
       ) : (
         <div className="space-y-3.5 [overflow-anchor:none]">
           {/* User Turn Box */}
-          <article className="ark-panel-surface rounded-2xl p-4 sm:p-5">
+          <article className="rounded-2xl border border-slate-300/15 bg-slate-950/90 p-4 shadow-[0_8px_20px_-14px_rgba(2,6,20,0.72)] sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
               <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
                 <span className="font-semibold text-slate-100">Lượt gọi</span>
@@ -6302,7 +6302,7 @@ export const ChatView = memo(function ChatView({
           {/* AI Response Box */}
           <article
             ref={aiArticleRef}
-            className="ark-story-card rounded-2xl p-4 sm:p-6"
+            className="rounded-2xl border border-sky-300/20 bg-slate-950/90 p-4 shadow-[0_10px_24px_-16px_rgba(2,6,20,0.76)] sm:p-6"
           >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
@@ -7067,7 +7067,7 @@ export const ChatView = memo(function ChatView({
                       }}
                       aria-label={`Gỡ ảnh ${img.name || idx + 1}`}
                       title="Gỡ ảnh này"
-                      className="absolute top-1 right-1 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#090f1b]/90 text-rose-200 shadow-md ring-1 ring-rose-400/60 backdrop-blur-sm transition-all hover:bg-rose-600 hover:text-white active:scale-95"
+                      className="absolute top-1 right-1 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/90 text-rose-200 shadow-md ring-1 ring-rose-400/60 transition-all hover:bg-rose-600 hover:text-white active:scale-95"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -7335,7 +7335,7 @@ export const ChatView = memo(function ChatView({
                         className="h-full w-full object-cover object-[50%_18%]"
                         compactError
                       />
-                      <span className="pointer-events-none absolute bottom-1 right-1 rounded-md bg-black/65 p-0.5 text-slate-100 backdrop-blur-sm">
+                      <span className="pointer-events-none absolute bottom-1 right-1 rounded-md bg-slate-950/90 p-0.5 text-slate-100">
                         <Maximize2 className="h-3 w-3" />
                       </span>
                     </button>
@@ -7777,7 +7777,7 @@ export const ChatView = memo(function ChatView({
             aria-modal="true"
             aria-label="Xem ảnh minh họa toàn màn hình"
             onClick={() => setLightboxImage(null)}
-            className="fixed inset-0 z-[10050] flex items-center justify-center bg-[#050a14]/92 p-2 backdrop-blur-md sm:p-4"
+            className="fixed inset-0 z-[10050] flex items-center justify-center bg-slate-950/90 p-2 sm:p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}

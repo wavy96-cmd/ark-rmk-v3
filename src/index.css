@@ -323,11 +323,7 @@ body {
 }
 
 .ark-story-card {
-  background: linear-gradient(
-    180deg,
-    rgba(24, 35, 56, 0.96) 0%,
-    rgba(16, 24, 40, 0.97) 100%
-  );
+  background-color: rgba(2, 6, 23, 0.9);
   border: 1px solid rgba(132, 194, 255, 0.18);
   box-shadow: 0 10px 24px -16px rgba(2, 6, 20, 0.76);
 }
