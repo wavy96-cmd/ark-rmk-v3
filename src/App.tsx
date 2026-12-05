@@ -780,6 +780,27 @@ export default function App() {
   ]);
   const [switchMcModalOpen, setSwitchMcModalOpen] = useState(false);
   const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
+  const [useStoryOriginalBg, setUseStoryOriginalBg] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const raw = window.localStorage.getItem('ARK_STORY_ORIGINAL_BG_V1');
+      if (raw === '0' || raw === 'false') return false;
+      return true;
+    } catch {
+      return true;
+    }
+  });
+  const handleToggleStoryOriginalBg = useCallback(() => {
+    setUseStoryOriginalBg((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('ARK_STORY_ORIGINAL_BG_V1', next ? '1' : '0');
+      } catch {
+        // Ignore localStorage quota / access errors
+      }
+      return next;
+    });
+  }, []);
   const [wallpaperSettings, setWallpaperSettings] =
     useState<LobbyWallpaperSettings>(() => loadLobbyWallpaperSettings());
   const [uploadingWallpaperSlot, setUploadingWallpaperSlot] =
@@ -10615,51 +10636,59 @@ export default function App() {
     [appendPendingImages, pendingImages.length, showBanner],
   );
 
+  const hideGlobalWallpaperInStory = isChatView && useStoryOriginalBg;
+
   return (
-    <div className="relative min-h-[100dvh] bg-transparent text-[#ecf2f9]">
-      {/* Global Synchronized Wallpaper Background Layer (All Views: Lobby, Setup, Config, Preset, Context, Story) */}
-      <div
-        aria-hidden="true"
-        className="app-bg-layer fixed inset-0 -z-10 pointer-events-none overflow-hidden select-none bg-[#060a14]"
-      >
-        {globalBgUrlToRender && (
-          <img
-            src={globalBgUrlToRender}
-            alt=""
-            decoding="async"
-            loading="eager"
-            fetchPriority="high"
-            className="w-full h-full object-cover object-center"
+    <div
+      className={`relative min-h-[100dvh] text-[#ecf2f9] ${
+        hideGlobalWallpaperInStory ? 'bg-[#0f172a]' : 'bg-transparent'
+      }`}
+    >
+      {/* Global Synchronized Wallpaper Background Layer (All Views unless Nền gốc is active in Story) */}
+      {!hideGlobalWallpaperInStory && (
+        <div
+          aria-hidden="true"
+          className="app-bg-layer fixed inset-0 -z-10 pointer-events-none overflow-hidden select-none bg-[#060a14]"
+        >
+          {globalBgUrlToRender && (
+            <img
+              src={globalBgUrlToRender}
+              alt=""
+              decoding="async"
+              loading="eager"
+              fetchPriority="high"
+              className="w-full h-full object-cover object-center"
+            />
+          )}
+          {/* User-adjustable Darkness Overlay (0%–80% on Home; protective readability veil on inner text-heavy screens) */}
+          <div
+            className="absolute inset-0 transition-colors duration-150"
+            style={{
+              backgroundColor: isLobby
+                ? `rgba(4, 8, 18, ${activeWallpaper.overlayOpacity / 100})`
+                : `rgba(5, 10, 22, ${(
+                    0.28 +
+                    (activeWallpaper.overlayOpacity / 100) * 0.62
+                  ).toFixed(3)})`,
+            }}
           />
-        )}
-        {/* User-adjustable Darkness Overlay (0%–80% on Home; protective readability veil on inner text-heavy screens) */}
-        <div
-          className="absolute inset-0 transition-colors duration-150"
-          style={{
-            backgroundColor: isLobby
-              ? `rgba(4, 8, 18, ${activeWallpaper.overlayOpacity / 100})`
-              : `rgba(5, 10, 22, ${(
-                  0.28 +
-                  (activeWallpaper.overlayOpacity / 100) * 0.62
-                ).toFixed(3)})`,
-          }}
-        />
-        {/* Soft Top & Bottom Gradient Scrims + Subtle Radial Vignette */}
-        <div
-          className={`absolute inset-0 transition-opacity duration-200 ${
-            isLobby
-              ? 'bg-gradient-to-b from-slate-950/75 via-slate-950/15 to-slate-950/88'
-              : 'bg-gradient-to-b from-[#070d1b]/65 via-[#091124]/45 to-[#060b16]/78'
-          }`}
-        />
-        <div
-          className={`absolute inset-0 ${
-            isLobby
-              ? 'bg-[radial-gradient(ellipse_90%_68%_at_50%_40%,transparent_20%,rgba(2,6,18,0.52)_100%)]'
-              : 'bg-[radial-gradient(ellipse_92%_68%_at_50%_38%,transparent_20%,rgba(4,8,18,0.56)_100%)]'
-          }`}
-        />
-      </div>
+          {/* Soft Top & Bottom Gradient Scrims + Subtle Radial Vignette */}
+          <div
+            className={`absolute inset-0 transition-opacity duration-200 ${
+              isLobby
+                ? 'bg-gradient-to-b from-slate-950/75 via-slate-950/15 to-slate-950/88'
+                : 'bg-gradient-to-b from-[#070d1b]/65 via-[#091124]/45 to-[#060b16]/78'
+            }`}
+          />
+          <div
+            className={`absolute inset-0 ${
+              isLobby
+                ? 'bg-[radial-gradient(ellipse_90%_68%_at_50%_40%,transparent_20%,rgba(2,6,18,0.52)_100%)]'
+                : 'bg-[radial-gradient(ellipse_92%_68%_at_50%_38%,transparent_20%,rgba(4,8,18,0.56)_100%)]'
+            }`}
+          />
+        </div>
+      )}
 
       {/* Hidden File Inputs */}
       <input
@@ -11018,6 +11047,8 @@ export default function App() {
                 showPostMeta={state.showPostMeta}
                 hideBottomNav={state.hideBottomNav}
                 lyricModeEnabled={lyricModeEnabled}
+                storyOriginalBg={useStoryOriginalBg}
+                onToggleStoryOriginalBg={handleToggleStoryOriginalBg}
                 isGenerating={isGenerating}
                 genPhase={genPhase}
                 genStatus={genStatus}

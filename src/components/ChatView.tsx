@@ -49,6 +49,7 @@ import {
   Sparkles,
   Square,
   Store,
+  Sun,
   Swords,
   Trash2,
   User,
@@ -418,6 +419,8 @@ interface ChatViewProps {
   showPostMeta: boolean;
   hideBottomNav: boolean;
   lyricModeEnabled: boolean;
+  storyOriginalBg?: boolean;
+  onToggleStoryOriginalBg?: () => void;
   isGenerating: boolean;
   genPhase?: 'idle' | 'connecting' | 'receiving';
   genStatus: { text: string; isErr: boolean };
@@ -745,6 +748,8 @@ export const ChatView = memo(function ChatView({
   showPostMeta,
   hideBottomNav,
   lyricModeEnabled,
+  storyOriginalBg = true,
+  onToggleStoryOriginalBg,
   isGenerating,
   genPhase = 'idle',
   genStatus,
@@ -1114,6 +1119,23 @@ export const ChatView = memo(function ChatView({
       onNotify?.('Đã bật tự động sinh ảnh minh họa theo lượt truyện.');
     }
   }, [isAutoStoryImageOn, onNotify, onUpdateStoryImageConfig]);
+
+  const handleToggleStoryOriginalBgQuick = useCallback(() => {
+    const next = !storyOriginalBg;
+    onToggleStoryOriginalBg?.();
+    onNotify?.(
+      next
+        ? 'Đã bật Nền gốc (tông xanh than dịu mắt).'
+        : 'Đã tắt Nền gốc (hiển thị ảnh nền phía sau).',
+    );
+  }, [onNotify, onToggleStoryOriginalBg, storyOriginalBg]);
+
+  const storyCardSurfaceClass = storyOriginalBg
+    ? 'border border-white/10 bg-[#162032] shadow-[0_10px_24px_-16px_rgba(2,6,20,0.72)]'
+    : 'border border-white/10 bg-[#131c2e]/85 shadow-[0_10px_24px_-16px_rgba(2,6,20,0.76)]';
+  const storyPanelSurfaceClass = storyOriginalBg
+    ? 'border border-white/10 bg-[#162032] shadow-[0_8px_20px_-14px_rgba(2,6,20,0.72)]'
+    : 'border border-white/10 bg-[#131c2e]/85 shadow-[0_8px_20px_-14px_rgba(2,6,20,0.72)]';
 
   const handleToggleBeatPosition = useCallback(
     (pos: StoryImagePosition) => {
@@ -4776,7 +4798,7 @@ export const ChatView = memo(function ChatView({
             )}
 
           {/* Compact Mobile-First Reader Control Bar */}
-          <div className="ark-panel-surface relative z-20 space-y-2 rounded-2xl p-2.5 sm:p-3.5">
+          <div className={`${storyPanelSurfaceClass} relative z-20 space-y-2 rounded-2xl p-2.5 sm:p-3.5`}>
             {/* Row 1: Smooth Horizontal Touch-Scroll Toolbar + Pinned Utility Dropdown (never clips popover) */}
             <div className="flex items-center justify-between gap-1.5 sm:gap-2">
               <div
@@ -5756,6 +5778,31 @@ export const ChatView = memo(function ChatView({
                     </>
                   )}
                 </button>
+
+                {onToggleStoryOriginalBg && (
+                  <button
+                    type="button"
+                    aria-pressed={storyOriginalBg}
+                    onClick={handleToggleStoryOriginalBgQuick}
+                    title={
+                      storyOriginalBg
+                        ? 'Đang bật Nền gốc xanh than dịu mắt — bấm để hiện ảnh nền phía sau'
+                        : 'Đang hiện ảnh nền phía sau — bấm để bật lại Nền gốc dịu mắt'
+                    }
+                    className={`inline-flex min-h-[38px] sm:min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-[11.5px] sm:text-xs font-semibold ring-1 ring-inset transition-all active:scale-[0.98] whitespace-nowrap ${
+                      storyOriginalBg
+                        ? 'bg-amber-500/16 text-amber-100 ring-amber-400/35 hover:bg-amber-500/24'
+                        : 'bg-white/[0.05] text-slate-300 ring-white/[0.09] hover:bg-white/[0.10] hover:text-white'
+                    }`}
+                  >
+                    {storyOriginalBg ? (
+                      <Sun className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    ) : (
+                      <ImageIcon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    )}
+                    <span>Nền gốc</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -6139,13 +6186,13 @@ export const ChatView = memo(function ChatView({
       {/* Turn Content */}
       <div ref={readingFrameRef} className="scroll-mt-4">
       {!currentTurn ? (
-        <div className="rounded-2xl border border-slate-300/15 bg-slate-950/90 p-6 text-sm text-slate-300 shadow-[0_8px_20px_-14px_rgba(2,6,20,0.72)]">
+        <div className={`${storyCardSurfaceClass} rounded-2xl p-6 text-sm text-slate-300`}>
           Chưa có lượt nào. Nhập file Save (.json) hoặc nhập lượt gọi mới bên dưới.
         </div>
       ) : (
         <div className="space-y-3.5 [overflow-anchor:none]">
           {/* User Turn Box */}
-          <article className="rounded-2xl border border-slate-300/15 bg-slate-950/90 p-4 shadow-[0_8px_20px_-14px_rgba(2,6,20,0.72)] sm:p-5">
+          <article className={`${storyCardSurfaceClass} rounded-2xl p-4 sm:p-5`}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
               <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
                 <span className="font-semibold text-slate-100">Lượt gọi</span>
@@ -6302,7 +6349,7 @@ export const ChatView = memo(function ChatView({
           {/* AI Response Box */}
           <article
             ref={aiArticleRef}
-            className="rounded-2xl border border-sky-300/20 bg-slate-950/90 p-4 shadow-[0_10px_24px_-16px_rgba(2,6,20,0.76)] sm:p-6"
+            className={`${storyCardSurfaceClass} rounded-2xl p-4 sm:p-6`}
           >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
@@ -6671,7 +6718,7 @@ export const ChatView = memo(function ChatView({
       <nav
         aria-label="Điều hướng trang truyện"
         data-pagination-nav="true"
-        className="ark-panel-surface rounded-2xl p-2.5 sm:p-3"
+        className={`${storyPanelSurfaceClass} rounded-2xl p-2.5 sm:p-3`}
       >
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <button
@@ -6738,7 +6785,7 @@ export const ChatView = memo(function ChatView({
 
       {/* New Turn Composer (completely hidden in Zen Mode / Đọc tập trung) */}
       {!zenMode && (
-      <div className="ark-panel-surface space-y-3 rounded-[22px] p-3.5 sm:p-4.5">
+      <div className={`${storyPanelSurfaceClass} space-y-3 rounded-[22px] p-3.5 sm:p-4.5`}>
         {/* Composer Header Row */}
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2">
