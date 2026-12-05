@@ -210,6 +210,107 @@ body {
   border-color: rgba(186, 224, 255, 0.4);
 }
 
+/* Scoped Dark Luxury Glassmorphism (Home Screen & Wallpaper Modal only; preserves scroll performance elsewhere) */
+.ark-lobby-blur-sm {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.ark-lobby-blur-md {
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.ark-lobby-blur-xl {
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  backdrop-filter: blur(22px) saturate(135%);
+}
+
+.ark-luxury-gold-title {
+  background: linear-gradient(
+    180deg,
+    #fef3c7 0%,
+    #fde047 42%,
+    #f59e0b 84%,
+    #fcd34d 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 12px rgba(2, 6, 18, 0.86))
+    drop-shadow(0 0 22px rgba(251, 191, 36, 0.28));
+}
+
+.ark-luxury-glass-card {
+  background: linear-gradient(
+    165deg,
+    rgba(10, 16, 31, 0.62) 0%,
+    rgba(5, 10, 22, 0.72) 55%,
+    rgba(7, 13, 27, 0.78) 100%
+  );
+  box-shadow:
+    0 24px 60px -16px rgba(0, 0, 0, 0.88),
+    0 0 36px -14px rgba(34, 211, 238, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.ark-luxury-cta {
+  background: linear-gradient(
+    105deg,
+    rgba(34, 211, 238, 0.34) 0%,
+    rgba(94, 234, 212, 0.22) 48%,
+    rgba(252, 211, 77, 0.28) 100%
+  );
+  box-shadow:
+    0 12px 30px -10px rgba(34, 211, 238, 0.45),
+    0 0 22px -6px rgba(251, 191, 36, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.ark-luxury-cta:hover {
+  background: linear-gradient(
+    105deg,
+    rgba(34, 211, 238, 0.44) 0%,
+    rgba(94, 234, 212, 0.3) 48%,
+    rgba(252, 211, 77, 0.36) 100%
+  );
+  box-shadow:
+    0 14px 34px -10px rgba(34, 211, 238, 0.56),
+    0 0 26px -6px rgba(251, 191, 36, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.ark-lobby-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  outline: none;
+}
+
+.ark-lobby-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #67e8f9 0%, #fde047 100%);
+  border: 2px solid #020617;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
+}
+
+.ark-lobby-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #67e8f9 0%, #fde047 100%);
+  border: 2px solid #020617;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
+}
+
 /* Lightweight GPU-safe elevated surfaces for scrolling app screens (no blur cost) */
 .ark-panel-surface {
   background: linear-gradient(

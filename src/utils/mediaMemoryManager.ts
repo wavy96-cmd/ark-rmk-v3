@@ -1100,6 +1100,25 @@ export function collectReferencedMediaKeys(state: {
   if (state.lobbyBgDataUrl && isMediaRef(state.lobbyBgDataUrl)) {
     keys.add(extractMediaKey(state.lobbyBgDataUrl));
   }
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const rawWp = window.localStorage.getItem('ark_lite_lobby_wallpaper_v1');
+      if (rawWp) {
+        const parsedWp = JSON.parse(rawWp) as {
+          customSlots?: Record<string, unknown>;
+        };
+        if (parsedWp?.customSlots && typeof parsedWp.customSlots === 'object') {
+          for (const val of Object.values(parsedWp.customSlots)) {
+            if (typeof val === 'string' && isMediaRef(val)) {
+              keys.add(extractMediaKey(val));
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore storage read error
+  }
   return keys;
 }
 

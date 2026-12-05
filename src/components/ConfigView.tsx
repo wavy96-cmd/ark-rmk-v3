@@ -140,6 +140,7 @@ interface ConfigViewProps {
   onNotify: (msg: string, type?: 'info' | 'err') => void;
   onDownloadImage: (imgSrc: string, filename: string) => void;
   onAttachSeedreamToChat: (imgUrl: string, caption: string) => void;
+  onOpenWallpaperModal?: () => void;
 }
 
 export const ConfigView = memo(function ConfigView({
@@ -156,6 +157,7 @@ export const ConfigView = memo(function ConfigView({
   onNotify,
   onDownloadImage,
   onAttachSeedreamToChat,
+  onOpenWallpaperModal,
 }: ConfigViewProps) {
   // Progressive mount so tapping "Cài đặt" paints Proxy & Model controls in <16ms on mobile
   const [mountStage, setMountStage] = useState<0 | 1 | 2>(0);
@@ -2120,6 +2122,17 @@ export const ConfigView = memo(function ConfigView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenWallpaperModal && (
+              <button
+                type="button"
+                onClick={onOpenWallpaperModal}
+                title="Đổi ảnh nền & độ tối lớp phủ cho toàn bộ ứng dụng"
+                className="inline-flex min-h-[40px] sm:min-h-[38px] items-center gap-1.5 rounded-xl bg-white/[0.06] px-3.5 text-xs font-semibold text-cyan-100 ring-1 ring-inset ring-cyan-400/28 transition-all hover:bg-cyan-500/16 active:scale-[0.985] whitespace-nowrap shrink-0"
+              >
+                <ImageIcon className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                <span>Ảnh nền</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowComfyWorkflowModal(true)}

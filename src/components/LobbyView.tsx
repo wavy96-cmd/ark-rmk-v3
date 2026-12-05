@@ -1,23 +1,20 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   Clock,
   Download,
-  FileText,
   FolderOpen,
   Image as ImageIcon,
   Loader2,
   Play,
   Settings,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import type { ViewName } from '../types/ark';
-import { useResolvedMediaUrl } from '../hooks/useResolvedMediaUrl';
 import type { AutoSaveStatus, StorageHealthInfo } from '../utils/storage';
 
 interface LobbyViewProps {
-  lobbyBgDataUrl: string;
   turnCount: number;
   slotCount?: number;
   cultivationSummary?: string;
@@ -28,7 +25,7 @@ interface LobbyViewProps {
   isQuickBackingUp?: boolean;
   onStartNewStory: () => void;
   onNavigate: (view: ViewName) => void;
-  onPickBg: () => void;
+  onOpenWallpaperModal: () => void;
   onQuickBackup?: () => void;
 }
 
@@ -44,44 +41,7 @@ function formatShortTime(ts: number | null | undefined): string {
   }
 }
 
-/** Delicate inline SVG corner ornament echoing the twilight-indigo storybook frame */
-function CornerFiligree({ className }: { className: string }) {
-  return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-      className={`pointer-events-none select-none ${className}`}
-    >
-      <path
-        d="M5 54V16C5 9.925 9.925 5 16 5H54"
-        stroke="currentColor"
-        strokeWidth="1.15"
-        strokeLinecap="round"
-        strokeOpacity="0.62"
-      />
-      <path
-        d="M11 36C11 22 14 14 25 11.5C30 10.4 36 10.5 42 10.5"
-        stroke="currentColor"
-        strokeWidth="0.95"
-        strokeLinecap="round"
-        strokeOpacity="0.45"
-      />
-      <path
-        d="M14 21C17.5 21 21 17.5 21 14C21 11.5 18.8 10 16.8 11.2C14.8 12.4 15.2 15.6 17.5 16"
-        stroke="currentColor"
-        strokeWidth="0.95"
-        strokeLinecap="round"
-        strokeOpacity="0.58"
-      />
-      <circle cx="11.5" cy="11.5" r="1.5" fill="currentColor" fillOpacity="0.52" />
-    </svg>
-  );
-}
-
 export function LobbyView({
-  lobbyBgDataUrl,
   turnCount,
   slotCount = 0,
   cultivationSummary,
@@ -91,101 +51,89 @@ export function LobbyView({
   isQuickBackingUp = false,
   onStartNewStory,
   onNavigate,
-  onPickBg,
+  onOpenWallpaperModal,
   onQuickBackup,
 }: LobbyViewProps) {
   const [dismissedStorageWarn, setDismissedStorageWarn] = useState(false);
-  const { resolvedUrl: resolvedLobbyBg } = useResolvedMediaUrl(lobbyBgDataUrl, {
-    keyHint: 'lobby_bg:active',
-    pageIndex: null,
-    kind: 'bg',
-    enabled: Boolean(lobbyBgDataUrl),
-  });
-  const hasLobbyBg = Boolean(resolvedLobbyBg);
+
   const hasBackupableData = turnCount > 0 || slotCount > 0;
   const showStorageWarning =
     Boolean(storageHealth?.hasRestrictionWarning) && !dismissedStorageWarn;
   const savedTimeText = formatShortTime(autoSaveStatus?.lastSavedAt);
 
   return (
-    <section className="mx-auto flex min-h-[100dvh] w-full max-w-[580px] flex-col justify-center px-3.5 py-4 sm:px-6 sm:py-6">
-      <div
-        className={`ark-lobby-frame relative flex min-h-[min(680px,calc(100dvh-2.25rem))] w-full flex-col items-center justify-center overflow-hidden rounded-[24px] bg-cover bg-center px-5 pb-9 pt-16 sm:px-9 sm:pb-11 sm:pt-18`}
-        style={
-          hasLobbyBg
-            ? { backgroundImage: `url("${resolvedLobbyBg.replace(/"/g, '\\"')}")` }
-            : undefined
-        }
-      >
-        {/* Subtle atmospheric veil when custom lobby background is selected */}
-        {hasLobbyBg && (
-          <div
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0d1527]/56 via-[#0f182c]/74 to-[#0b1222]/88"
-            aria-hidden="true"
-          />
-        )}
-
-        {/* Fine inner double-hairline frame + subtle corner filigree */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-[7px] rounded-[18px] border border-slate-200/[0.13]"
-        />
-        <CornerFiligree className="absolute left-2.5 top-2.5 h-11 w-11 text-slate-200/55 sm:h-12 sm:w-12" />
-        <CornerFiligree className="absolute right-2.5 top-2.5 h-11 w-11 -scale-x-100 text-slate-200/55 sm:h-12 sm:w-12" />
-        <CornerFiligree className="absolute bottom-2.5 left-2.5 h-11 w-11 -scale-y-100 text-slate-200/55 sm:h-12 sm:w-12" />
-        <CornerFiligree className="absolute bottom-2.5 right-2.5 h-11 w-11 -scale-x-100 -scale-y-100 text-slate-200/55 sm:h-12 sm:w-12" />
-
-        {/* Subtle top & bottom luminous hairline accents */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-14 top-0 h-px bg-gradient-to-r from-transparent via-sky-200/55 to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-16 bottom-0 h-px bg-gradient-to-r from-transparent via-amber-200/35 to-transparent"
-        />
-
-        {/* Top-left: Ảnh nền */}
+    <section
+      className="relative z-10 mx-auto flex min-h-[100dvh] w-full max-w-5xl flex-col justify-between overflow-x-hidden"
+      style={{
+        paddingTop: 'max(0.75rem, var(--safe-t))',
+        paddingBottom: 'max(0.875rem, var(--safe-b))',
+        paddingLeft: 'max(0.875rem, var(--safe-l))',
+        paddingRight: 'max(0.875rem, var(--safe-r))',
+      }}
+    >
+      {/* Top Bar: Frosted Glass Pills ("Ảnh nền" left + "Sao lưu" right) */}
+      <header className="flex w-full items-center justify-between gap-2.5 pt-0.5">
         <button
           type="button"
-          onClick={onPickBg}
-          title="Chọn hoặc xóa ảnh nền sảnh"
-          className="ark-glass-btn absolute left-4 top-4 z-10 inline-flex min-h-[40px] items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-100 transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 whitespace-nowrap"
+          onClick={onOpenWallpaperModal}
+          title="Chọn ảnh nền chủ đề, tải ảnh riêng & chỉnh độ tối lớp phủ"
+          className="ark-lobby-blur-md inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 bg-slate-950/45 px-4 py-2 text-xs font-semibold text-slate-100 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.65)] transition-all hover:border-cyan-300/60 hover:shadow-[0_0_18px_rgba(34,211,238,0.28)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 whitespace-nowrap touch-manipulation"
         >
-          <ImageIcon className="h-4 w-4 shrink-0 text-sky-200" />
+          <ImageIcon className="h-4 w-4 shrink-0 text-cyan-300" />
           <span>Ảnh nền</span>
         </button>
 
-        {/* Top-right: Sao lưu nhanh */}
-        {hasBackupableData && onQuickBackup && (
+        {hasBackupableData && onQuickBackup ? (
           <button
             type="button"
             disabled={isQuickBackingUp}
             onClick={onQuickBackup}
             title="Sao lưu nhanh toàn bộ phiên hiện tại ra file .json về máy"
-            className={`absolute right-4 top-4 z-10 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all active:scale-[0.98] disabled:opacity-60 whitespace-nowrap ${
+            className={`ark-lobby-blur-md inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold shadow-[0_8px_24px_-8px_rgba(0,0,0,0.65)] transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-60 whitespace-nowrap touch-manipulation ${
               turnsSinceLastBackup >= 5
-                ? 'border border-amber-300/50 bg-amber-500/20 text-amber-100 shadow-[inset_0_1px_0_rgba(255,244,200,0.22)] hover:bg-amber-500/28'
-                : 'ark-glass-btn text-emerald-100'
+                ? 'border-amber-300/55 bg-amber-950/55 text-amber-100 hover:border-amber-200/80 hover:shadow-[0_0_18px_rgba(251,191,36,0.3)]'
+                : 'border-white/15 bg-slate-950/45 text-slate-100 hover:border-cyan-300/60 hover:shadow-[0_0_18px_rgba(34,211,238,0.28)]'
             }`}
           >
             {isQuickBackingUp ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-cyan-300" />
             ) : (
-              <Download className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              <Download className="h-4 w-4 shrink-0 text-emerald-300" />
             )}
             <span>Sao lưu</span>
             {turnsSinceLastBackup >= 5 && (
-              <span className="rounded-md bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-amber-100">
+              <span className="rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-amber-100">
                 +{turnsSinceLastBackup}
               </span>
             )}
           </button>
+        ) : (
+          <div aria-hidden="true" className="h-[44px]" />
+        )}
+      </header>
+
+      {/* Center Hero Branding */}
+      <div className="my-auto flex flex-col items-center justify-center py-3 text-center sm:py-5">
+        <h1
+          className="ark-luxury-gold-title font-serif text-[2.7rem] font-bold leading-[1.06] tracking-tight sm:text-[3.55rem]"
+          style={{ textWrap: 'balance' }}
+        >
+          Ark Lite
+        </h1>
+        <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.28em] text-amber-200/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:text-xs">
+          MOBILE EDITION
+        </p>
+
+        {hasBackupableData && savedTimeText && (
+          <div className="ark-lobby-blur-md mt-3 inline-flex min-h-[32px] items-center gap-2 rounded-full border border-white/15 bg-slate-950/55 px-3.5 py-1 text-[11.5px] font-medium text-slate-100 shadow-[0_8px_24px_-10px_rgba(0,0,0,0.75)] tabular-nums">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,0.85)]" />
+            <span>Auto-Save · {savedTimeText}</span>
+          </div>
         )}
 
-        {/* Subtle Storage / Iframe Restriction Warning Banner */}
+        {/* Optional Storage Restriction Notice */}
         {showStorageWarning && storageHealth && (
-          <div className="relative z-10 mb-5 w-full max-w-[400px] rounded-2xl border border-amber-300/35 bg-amber-950/75 px-3.5 py-2.5 text-left shadow-[0_12px_28px_-14px_rgba(2,6,20,0.75)]">
+          <div className="ark-lobby-blur-md mt-3 w-full max-w-[440px] rounded-2xl border border-amber-300/35 bg-amber-950/75 px-3.5 py-2.5 text-left shadow-[0_12px_28px_-14px_rgba(2,6,20,0.8)]">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
               <div className="min-w-0 flex-1 space-y-1">
@@ -201,7 +149,7 @@ export function LobbyView({
                       type="button"
                       disabled={isQuickBackingUp}
                       onClick={onQuickBackup}
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-400/20 px-2.5 py-1 text-[11px] font-semibold text-amber-100 transition-colors hover:bg-amber-400/30 active:scale-[0.98] disabled:opacity-60"
+                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-400/20 px-2.5 py-1 text-[11px] font-semibold text-amber-100 transition-colors hover:bg-amber-400/30 active:scale-[0.98] disabled:opacity-60 touch-manipulation"
                     >
                       {isQuickBackingUp ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -217,129 +165,124 @@ export function LobbyView({
                 type="button"
                 aria-label="Đóng cảnh báo lưu trữ"
                 onClick={() => setDismissedStorageWarn(true)}
-                className="shrink-0 rounded-lg p-1 text-amber-200/75 transition-colors hover:bg-white/10 hover:text-white"
+                className="shrink-0 rounded-lg p-1.5 text-amber-200/75 transition-colors hover:bg-white/10 hover:text-white touch-manipulation"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
         )}
+      </div>
 
-        {/* Brand Lockup: Metallic Antique-Gold Serif + Champagne Subtitle */}
-        <div className="relative z-10 mb-7 text-center sm:mb-8">
-          <h1
-            className="ark-gold-title font-serif text-[2.85rem] font-bold leading-[1.08] tracking-tight sm:text-[3.45rem]"
-            style={{ textWrap: 'balance' }}
-          >
-            Ark Lite
-          </h1>
-          <p className="mt-2 text-[12px] font-semibold tracking-[0.28em] text-[#f3dfad] uppercase drop-shadow-[0_1px_8px_rgba(2,8,23,0.75)] sm:text-[13px]">
-            Mobile Edition
-          </p>
-          {hasBackupableData && savedTimeText && (
-            <div className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-200/90">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-              <span>Auto-Save · {savedTimeText}</span>
-            </div>
-          )}
-        </div>
+      {/* Bottom / Thumb-Zone Main Glass Card */}
+      <div className="mx-auto w-full max-w-[440px] sm:max-w-[490px] lg:max-w-[540px]">
+        <div className="ark-luxury-glass-card ark-lobby-blur-xl relative overflow-hidden rounded-3xl border border-white/15 p-3.5 sm:p-5">
+          {/* Subtle Gold-Cyan Top Hairline Accent */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-amber-200/50 to-transparent"
+          />
 
-        {/* Action Stack matching reference composition */}
-        <div className="relative z-10 flex w-full max-w-[390px] flex-col gap-3">
-          {/* Primary CTA: Khởi tạo (Luminous Cyan → Cobalt) */}
-          <button
-            type="button"
-            onClick={onStartNewStory}
-            className="ark-btn-azure flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-2xl px-5 py-3.5 text-[15px] font-semibold tracking-wide text-white transition-all active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 whitespace-nowrap"
-          >
-            <Play className="h-4 w-4 shrink-0 fill-white text-white" />
-            <span>Khởi tạo</span>
-          </button>
-
-          {/* Secondary Featured CTA: Đồng nhân (Obsidian + Champagne Gold Hairline Frame) */}
-          <button
-            type="button"
-            onClick={() => onNavigate('companion')}
-            className="ark-btn-gold-frame relative flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-[14px] font-semibold tracking-wide text-[#f6eedb] transition-all active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 whitespace-nowrap"
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-[3px] rounded-[13px] border border-amber-200/[0.18]"
-            />
-            <FileText className="h-4 w-4 shrink-0 text-[#f1d184]" />
-            <span>Đồng nhân</span>
-          </button>
-
-          {/* 2-Column Frosted Slate-Indigo Feature Tiles */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-2.5 sm:gap-3">
+            {/* Primary CTA: Khởi tạo */}
             <button
               type="button"
-              onClick={() => onNavigate('chat')}
-              className="ark-glass-tile flex min-h-[96px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-center transition-all active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              onClick={onStartNewStory}
+              className="ark-luxury-cta group flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl border border-cyan-300/60 px-5 py-3 text-left text-[15px] font-semibold tracking-wide text-white transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 whitespace-nowrap touch-manipulation"
             >
-              <Clock className="h-5 w-5 shrink-0 text-slate-100/90" />
-              <span className="mt-0.5 text-[13px] font-semibold tracking-wide text-slate-50 whitespace-nowrap">
-                Tiếp tục
+              <span className="drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
+                Khởi tạo
               </span>
-              <span className="text-[11px] text-slate-300/90 tabular-nums whitespace-nowrap">
-                {turnCount} lượt
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-300 via-teal-200 to-amber-300 shadow-[0_0_14px_rgba(34,211,238,0.55)] transition-transform group-hover:scale-105">
+                <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-slate-950 text-slate-950" />
               </span>
-              {cultivationSummary && (
-                <span className="max-w-full truncate text-[10px] font-medium text-amber-200/95">
-                  {cultivationSummary}
-                </span>
-              )}
             </button>
 
+            {/* Đồng nhân */}
             <button
               type="button"
-              onClick={() => onNavigate('data')}
-              className="ark-glass-tile flex min-h-[96px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-3 py-3.5 text-center transition-all active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              onClick={() => onNavigate('companion')}
+              className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/[0.08] px-5 py-2.5 text-left text-[14px] font-semibold tracking-wide text-slate-100 transition-all hover:border-white/30 hover:bg-white/[0.12] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/70 whitespace-nowrap touch-manipulation"
             >
-              <FolderOpen className="h-5 w-5 shrink-0 text-slate-100/90" />
-              <span className="mt-0.5 text-[13px] font-semibold tracking-wide text-slate-50 whitespace-nowrap">
-                Dữ liệu
-              </span>
-              <span className="max-w-full truncate text-[11px] text-slate-300/90 whitespace-nowrap">
-                {slotCount > 0 ? `${slotCount} slot · JSON` : 'Save / Nhập JSON'}
-              </span>
+              <span>Đồng nhân</span>
+              <BookOpen className="h-4 w-4 shrink-0 text-amber-200/90" />
+            </button>
+
+            {/* 2 Parallel Cards: Tiếp tục & Dữ liệu */}
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('chat')}
+                className="flex min-h-[70px] min-w-0 items-center justify-between gap-2 rounded-2xl border border-amber-200/30 bg-slate-950/50 px-3.5 py-2.5 text-left transition-all hover:border-amber-200/60 hover:bg-slate-900/65 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/75 touch-manipulation"
+              >
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-semibold text-white">
+                    Tiếp tục
+                  </span>
+                  <span className="mt-0.5 block truncate text-[11px] text-amber-100/80 tabular-nums">
+                    {turnCount} lượt
+                  </span>
+                  {cultivationSummary && (
+                    <span className="mt-0.5 block truncate text-[10px] font-medium text-cyan-200/90">
+                      {cultivationSummary}
+                    </span>
+                  )}
+                </div>
+                <Clock className="h-4 w-4 shrink-0 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.45)]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('data')}
+                className="flex min-h-[70px] min-w-0 items-center justify-between gap-2 rounded-2xl border border-amber-200/30 bg-slate-950/50 px-3.5 py-2.5 text-left transition-all hover:border-amber-200/60 hover:bg-slate-900/65 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200/75 touch-manipulation"
+              >
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-semibold text-white">
+                    Dữ liệu
+                  </span>
+                  <span className="mt-0.5 block truncate text-[11px] text-amber-100/80 tabular-nums">
+                    {slotCount > 0 ? `${slotCount} slot · JSON` : 'Save / Nhập JSON'}
+                  </span>
+                </div>
+                <FolderOpen className="h-4 w-4 shrink-0 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.45)]" />
+              </button>
+            </div>
+
+            {/* Sao lưu nhanh 1 chạm (.json) */}
+            {hasBackupableData && onQuickBackup && (
+              <button
+                type="button"
+                disabled={isQuickBackingUp}
+                onClick={onQuickBackup}
+                className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-[13px] font-semibold tracking-wide transition-all active:scale-[0.98] disabled:opacity-60 whitespace-nowrap touch-manipulation ${
+                  turnsSinceLastBackup >= 5
+                    ? 'border-amber-300/55 bg-amber-950/55 text-amber-200 shadow-[0_0_20px_-8px_rgba(251,191,36,0.45)] hover:bg-amber-900/60'
+                    : 'border-emerald-400/45 bg-emerald-950/55 text-emerald-200 shadow-[0_0_20px_-8px_rgba(16,185,129,0.42)] hover:border-emerald-300/65 hover:bg-emerald-900/60'
+                }`}
+              >
+                {isQuickBackingUp ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4 shrink-0 text-emerald-300" />
+                )}
+                <span>
+                  {isQuickBackingUp
+                    ? 'Đang đóng gói file backup...'
+                    : 'Sao lưu nhanh 1 chạm (.json)'}
+                </span>
+              </button>
+            )}
+
+            {/* Cấu hình hệ thống */}
+            <button
+              type="button"
+              onClick={() => onNavigate('config')}
+              className="flex min-h-[46px] w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-slate-950/60 px-5 py-2.5 text-left text-[13.5px] font-medium tracking-wide text-slate-200 transition-all hover:border-white/30 hover:bg-slate-900/75 hover:text-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 whitespace-nowrap touch-manipulation"
+            >
+              <span>Cấu hình hệ thống</span>
+              <Settings className="h-4 w-4 shrink-0 text-slate-300" />
             </button>
           </div>
-
-          {/* Optional Quick Backup Row (preserved 100% when session has data) */}
-          {hasBackupableData && onQuickBackup && (
-            <button
-              type="button"
-              disabled={isQuickBackingUp}
-              onClick={onQuickBackup}
-              className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-semibold tracking-wide transition-all active:scale-[0.985] disabled:opacity-60 whitespace-nowrap ${
-                turnsSinceLastBackup >= 5
-                  ? 'border border-amber-300/45 bg-amber-500/18 text-amber-100 shadow-[inset_0_1px_0_rgba(255,244,200,0.18)] hover:bg-amber-500/26'
-                  : 'border border-emerald-300/32 bg-emerald-500/14 text-emerald-100 shadow-[inset_0_1px_0_rgba(209,250,229,0.16)] hover:bg-emerald-500/22'
-              }`}
-            >
-              {isQuickBackingUp ? (
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4 shrink-0" />
-              )}
-              <span>
-                {isQuickBackingUp
-                  ? 'Đang đóng gói file backup...'
-                  : 'Sao lưu nhanh 1 chạm (.json)'}
-              </span>
-            </button>
-          )}
-
-          {/* System Settings Button (Full-width Frosted Glass) */}
-          <button
-            type="button"
-            onClick={() => onNavigate('config')}
-            className="ark-glass-btn flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-[14px] font-semibold tracking-wide text-slate-100 transition-all active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 whitespace-nowrap"
-          >
-            <Settings className="h-4 w-4 shrink-0 text-slate-200/90" />
-            <span>Cấu hình hệ thống</span>
-          </button>
         </div>
       </div>
     </section>

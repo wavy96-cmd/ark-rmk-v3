@@ -10,6 +10,7 @@ import {
   Check,
   ChevronDown,
   Home,
+  Image as ImageIcon,
   Layers,
   Save,
   Settings,
@@ -21,6 +22,7 @@ import {
   setHapticFeedbackEnabled,
   useActionConfirmFeedback,
 } from './utils/touchFeedback';
+import { useResolvedMediaUrl } from './hooks/useResolvedMediaUrl';
 import { ChatView } from './components/ChatView';
 import { CompanionView } from './components/CompanionView';
 import { ConfigView } from './components/ConfigView';
@@ -29,10 +31,20 @@ import { ContextView } from './components/ContextView';
 import { DataView } from './components/DataView';
 import { ImageSaveModal } from './components/ImageSaveModal';
 import { LobbyView } from './components/LobbyView';
+import { LobbyWallpaperModal } from './components/LobbyWallpaperModal';
 import type { BgPortraitStatus } from './components/PortraitBankPanel';
 import { PresetView } from './components/PresetView';
 import { SwitchMainCharacterModal } from './components/SwitchMainCharacterModal';
 import { WorldSetupView } from './components/WorldSetupView';
+import {
+  clampOverlayOpacity,
+  compressLobbyWallpaperFile,
+  loadLobbyWallpaperSettings,
+  resolveActiveLobbyWallpaper,
+  saveLobbyWallpaperSettings,
+  type LobbyWallpaperSettings,
+  type LobbyWallpaperSlotId,
+} from './utils/lobbyWallpaper';
 import {
   getImageProviderLabel,
   getTurnAttachedImages,
@@ -767,6 +779,14 @@ export default function App() {
     'Sẵn sàng kiểm tra proxy...',
   ]);
   const [switchMcModalOpen, setSwitchMcModalOpen] = useState(false);
+  const [wallpaperModalOpen, setWallpaperModalOpen] = useState(false);
+  const [wallpaperSettings, setWallpaperSettings] =
+    useState<LobbyWallpaperSettings>(() => loadLobbyWallpaperSettings());
+  const [uploadingWallpaperSlot, setUploadingWallpaperSlot] =
+    useState<LobbyWallpaperSlotId | null>(null);
+  const [wallpaperUploadError, setWallpaperUploadError] = useState<string | null>(
+    null,
+  );
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>({
     open: false,
     title: '',
@@ -810,7 +830,6 @@ export default function App() {
   const quickMenuRef = useRef<HTMLDivElement>(null);
   const saveFileInputRef = useRef<HTMLInputElement>(null);
   const chatImageInputRef = useRef<HTMLInputElement>(null);
-  const lobbyBgInputRef = useRef<HTMLInputElement>(null);
 
   const persistIdleRef = useRef<number | null>(null);
 
@@ -8142,71 +8161,161 @@ export default function App() {
     [flushPersistNow, showBanner],
   );
 
-  const handlePickLobbyBg = useCallback(() => {
-    if (stateRef.current.lobbyBgDataUrl) {
-      setConfirmDialog({
-        open: true,
-        title: 'Ảnh nền sảnh chính',
-        message:
-          'Bạn muốn chọn một ảnh nền mới hay xóa ảnh nền hiện tại để quay về mặc định?',
-        confirmLabel: 'Chọn ảnh mới',
-        cancelLabel: 'Xóa ảnh nền',
-        confirmTone: 'primary',
-        onConfirm: () => {
-          setConfirmDialog((d) => ({ ...d, open: false }));
-          if (lobbyBgInputRef.current) {
-            lobbyBgInputRef.current.value = '';
-            lobbyBgInputRef.current.click();
-          }
-        },
-        onCancel: () => {
-          setConfirmDialog((d) => ({ ...d, open: false }));
-          const oldBg = stateRef.current.lobbyBgDataUrl;
-          revokeMediaKey('inline:lobby_bg:active');
-          if (isMediaRef(oldBg)) {
-            void deleteMediaBlob(extractMediaKey(oldBg));
-          }
-          setState((prev) => ({ ...prev, lobbyBgDataUrl: '' }));
-          showBanner('Đã xóa ảnh nền sảnh về mặc định.');
-        },
-      });
-      return;
-    }
-    if (lobbyBgInputRef.current) {
-      lobbyBgInputRef.current.value = '';
-      lobbyBgInputRef.current.click();
-    }
-  }, [showBanner]);
+  const handleChangeLobbyBg = useCallback((nextBgDataUrl: string) => {
+    setState((prev) => ({
+      ...prev,
+      lobbyBgDataUrl: nextBgDataUrl,
+    }));
+  }, []);
 
-  const handleLobbyBgFileChange = (ev: React.ChangeEvent<HTMLInputElement>) => {
-    const file = ev.target.files?.[0];
-    if (!file) return;
-    const oldBg = stateRef.current.lobbyBgDataUrl;
-    const bgKey = `lobby_bg:${Date.now()}`;
-    void storeBlobInMediaVault(bgKey, file).then((ref) => {
-      if (ref) {
-        revokeMediaKey('inline:lobby_bg:active');
-        if (isMediaRef(oldBg)) {
-          void deleteMediaBlob(extractMediaKey(oldBg));
+  const activeWallpaper = useMemo(
+    () => resolveActiveLobbyWallpaper(wallpaperSettings, state.lobbyBgDataUrl),
+    [wallpaperSettings, state.lobbyBgDataUrl],
+  );
+
+  const { resolvedUrl: resolvedGlobalBg } = useResolvedMediaUrl(
+    activeWallpaper.src,
+    {
+      keyHint: `lobby_bg:active:${activeWallpaper.slotId}`,
+      pageIndex: null,
+      kind: 'bg',
+      enabled: Boolean(activeWallpaper.src),
+    },
+  );
+  const globalBgUrlToRender = resolvedGlobalBg || activeWallpaper.src;
+
+  const syncAppLobbyBg = useCallback(
+    (nextSettings: LobbyWallpaperSettings) => {
+      const resolved = resolveActiveLobbyWallpaper(
+        nextSettings,
+        stateRef.current.lobbyBgDataUrl,
+      );
+      const nextValue =
+        resolved.slotId === 'default' && !resolved.isCustomOverride
+          ? ''
+          : resolved.src;
+      handleChangeLobbyBg(nextValue);
+    },
+    [handleChangeLobbyBg],
+  );
+
+  const handleSelectWallpaperSlot = useCallback(
+    (slotId: LobbyWallpaperSlotId) => {
+      setWallpaperUploadError(null);
+      const next = saveLobbyWallpaperSettings({
+        ...wallpaperSettings,
+        activeSlotId: slotId,
+      });
+      setWallpaperSettings(next);
+      syncAppLobbyBg(next);
+    },
+    [syncAppLobbyBg, wallpaperSettings],
+  );
+
+  const handleChangeWallpaperOverlayOpacity = useCallback(
+    (opacity: number) => {
+      const next = saveLobbyWallpaperSettings({
+        ...wallpaperSettings,
+        overlayOpacity: clampOverlayOpacity(opacity),
+      });
+      setWallpaperSettings(next);
+    },
+    [wallpaperSettings],
+  );
+
+  const handleUploadWallpaperForSlot = useCallback(
+    async (slotId: LobbyWallpaperSlotId, file: File) => {
+      setWallpaperUploadError(null);
+      setUploadingWallpaperSlot(slotId);
+      try {
+        const compressedDataUrl = await compressLobbyWallpaperFile(file);
+        const vaultKey = `lobby_wp:${slotId}:${Date.now()}`;
+        const storedRef =
+          (await storeDataUrlInMediaVault(vaultKey, compressedDataUrl)) ||
+          compressedDataUrl;
+
+        const prevSlotVal = wallpaperSettings.customSlots[slotId];
+        if (prevSlotVal && isMediaRef(prevSlotVal)) {
+          void deleteMediaBlob(extractMediaKey(prevSlotVal));
         }
-        setState((prev) => ({
-          ...prev,
-          lobbyBgDataUrl: ref,
-        }));
-        return;
+        revokeMediaKey(`lobby_wp_thumb:${slotId}`);
+        revokeMediaKey(`lobby_bg:active:${slotId}`);
+
+        const next = saveLobbyWallpaperSettings({
+          ...wallpaperSettings,
+          activeSlotId: slotId,
+          customSlots: {
+            ...wallpaperSettings.customSlots,
+            [slotId]: storedRef,
+          },
+        });
+        setWallpaperSettings(next);
+        syncAppLobbyBg(next);
+      } catch (err) {
+        setWallpaperUploadError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải ảnh lên. Vui lòng thử ảnh khác.',
+        );
+      } finally {
+        setUploadingWallpaperSlot(null);
       }
-      // Fallback if IndexedDB is unavailable
-      const reader = new FileReader();
-      reader.onload = () => {
-        revokeMediaKey('inline:lobby_bg:active');
-        setState((prev) => ({
-          ...prev,
-          lobbyBgDataUrl: String(reader.result || ''),
-        }));
-      };
-      reader.readAsDataURL(file);
+    },
+    [syncAppLobbyBg, wallpaperSettings],
+  );
+
+  const handleResetWallpaperSlot = useCallback(
+    (slotId: LobbyWallpaperSlotId) => {
+      setWallpaperUploadError(null);
+      const prevSlotVal = wallpaperSettings.customSlots[slotId];
+      if (prevSlotVal && isMediaRef(prevSlotVal)) {
+        void deleteMediaBlob(extractMediaKey(prevSlotVal));
+      }
+      revokeMediaKey(`lobby_wp_thumb:${slotId}`);
+      revokeMediaKey(`lobby_bg:active:${slotId}`);
+
+      const nextCustomSlots = { ...wallpaperSettings.customSlots };
+      delete nextCustomSlots[slotId];
+
+      const nextActive: LobbyWallpaperSlotId =
+        slotId === 'custom' && wallpaperSettings.activeSlotId === 'custom'
+          ? 'default'
+          : wallpaperSettings.activeSlotId;
+
+      const next = saveLobbyWallpaperSettings({
+        ...wallpaperSettings,
+        activeSlotId: nextActive,
+        customSlots: nextCustomSlots,
+      });
+      setWallpaperSettings(next);
+      syncAppLobbyBg(next);
+    },
+    [syncAppLobbyBg, wallpaperSettings],
+  );
+
+  const handleResetAllWallpapersToDefault = useCallback(() => {
+    setWallpaperUploadError(null);
+    for (const [slotId, val] of Object.entries(wallpaperSettings.customSlots)) {
+      if (val && isMediaRef(val)) {
+        void deleteMediaBlob(extractMediaKey(val));
+      }
+      revokeMediaKey(`lobby_wp_thumb:${slotId}`);
+      revokeMediaKey(`lobby_bg:active:${slotId}`);
+    }
+    const oldBg = stateRef.current.lobbyBgDataUrl;
+    if (oldBg && isMediaRef(oldBg)) {
+      void deleteMediaBlob(extractMediaKey(oldBg));
+    }
+    revokeMediaKey('inline:lobby_bg:active');
+
+    const next = saveLobbyWallpaperSettings({
+      activeSlotId: 'default',
+      overlayOpacity: wallpaperSettings.overlayOpacity,
+      customSlots: {},
     });
-  };
+    setWallpaperSettings(next);
+    handleChangeLobbyBg('');
+  }, [handleChangeLobbyBg, wallpaperSettings]);
 
   const appendPendingImages = useCallback(
     (
@@ -10508,27 +10617,52 @@ export default function App() {
 
   return (
     <div className="relative min-h-[100dvh] bg-transparent text-[#ecf2f9]">
-      {/* Fixed GPU-composited Oil-Painting Background Layer */}
+      {/* Global Synchronized Wallpaper Background Layer (All Views: Lobby, Setup, Config, Preset, Context, Story) */}
       <div
         aria-hidden="true"
-        className="app-bg-layer pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-[#0b1220]"
+        className="app-bg-layer pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-[#060a14]"
       >
-        <img
-          src="/assets/aistudio/b05853c8-40e5-45fc-acea-a3a925c12543-3_4b6e2be6.jpg"
-          alt=""
-          decoding="async"
-          loading="eager"
-          fetchPriority="high"
-          className="h-full w-full object-cover object-center opacity-[0.88] brightness-[0.82] contrast-[0.98] saturate-[0.96]"
+        {globalBgUrlToRender && (
+          <img
+            src={globalBgUrlToRender}
+            alt=""
+            decoding="async"
+            loading="eager"
+            fetchPriority="high"
+            className={`h-full w-full object-cover object-center transition-all duration-300 ${
+              isLobby
+                ? ''
+                : 'scale-[1.03] blur-[3px] brightness-[0.86] contrast-[0.98]'
+            }`}
+          />
+        )}
+        {/* User-adjustable Darkness Overlay (0%–80% on Home; protective readability veil on inner text-heavy screens) */}
+        <div
+          className="absolute inset-0 transition-colors duration-150"
+          style={{
+            backgroundColor: isLobby
+              ? `rgba(4, 8, 18, ${activeWallpaper.overlayOpacity / 100})`
+              : `rgba(5, 10, 22, ${(
+                  0.28 +
+                  (activeWallpaper.overlayOpacity / 100) * 0.62
+                ).toFixed(3)})`,
+          }}
         />
+        {/* Soft Top & Bottom Gradient Scrims + Subtle Radial Vignette */}
         <div
           className={`absolute inset-0 transition-opacity duration-200 ${
             isLobby
-              ? 'bg-gradient-to-b from-[#0b1324]/44 via-[#0d1628]/42 to-[#09101f]/68'
-              : 'bg-gradient-to-b from-[#0b1322]/66 via-[#0d1626]/64 to-[#09101d]/84'
+              ? 'bg-gradient-to-b from-slate-950/75 via-slate-950/15 to-slate-950/88'
+              : 'bg-gradient-to-b from-[#070d1b]/65 via-[#091124]/45 to-[#060b16]/78'
           }`}
         />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_92%_68%_at_50%_38%,transparent_20%,rgba(7,12,24,0.48)_100%)]" />
+        <div
+          className={`absolute inset-0 ${
+            isLobby
+              ? 'bg-[radial-gradient(ellipse_90%_68%_at_50%_40%,transparent_20%,rgba(2,6,18,0.52)_100%)]'
+              : 'bg-[radial-gradient(ellipse_92%_68%_at_50%_38%,transparent_20%,rgba(4,8,18,0.56)_100%)]'
+          }`}
+        />
       </div>
 
       {/* Hidden File Inputs */}
@@ -10547,23 +10681,16 @@ export default function App() {
         className="hidden"
         onChange={handleChatImageFileChange}
       />
-      <input
-        ref={lobbyBgInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleLobbyBgFileChange}
-      />
 
       {isLobby ? (
         <div className="relative z-10">
           {banner && (
-            <div className="mx-auto max-w-2xl px-4 pt-3.5 sm:px-6">
+            <div className="pointer-events-none fixed inset-x-0 top-14 z-50 mx-auto max-w-2xl px-4 sm:px-6">
               <div
-                className={`flex items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5 text-xs ring-1 ring-inset ${
+                className={`pointer-events-auto flex items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5 text-xs shadow-xl ring-1 ring-inset ${
                   banner.type === 'err'
-                    ? 'bg-[#2a121b]/92 text-rose-100 ring-rose-400/35'
-                    : 'bg-[#102236]/92 text-sky-100 ring-sky-400/35'
+                    ? 'bg-[#2a121b]/95 text-rose-100 ring-rose-400/35'
+                    : 'bg-[#102236]/95 text-sky-100 ring-sky-400/35'
                 }`}
               >
                 <span className="leading-relaxed">{banner.text}</span>
@@ -10579,7 +10706,6 @@ export default function App() {
             </div>
           )}
           <LobbyView
-            lobbyBgDataUrl={state.lobbyBgDataUrl}
             turnCount={state.turns.length}
             slotCount={state.slots.length}
             cultivationSummary={
@@ -10600,7 +10726,7 @@ export default function App() {
             isQuickBackingUp={isQuickBackingUp}
             onStartNewStory={handleOpenWorldSetup}
             onNavigate={goView}
-            onPickBg={handlePickLobbyBg}
+            onOpenWallpaperModal={() => setWallpaperModalOpen(true)}
             onQuickBackup={() => void handleDownloadFullBackup()}
           />
         </div>
@@ -10829,6 +10955,19 @@ export default function App() {
                       {item.label}
                     </button>
                   ))}
+                  <div className="my-0.5 h-px bg-white/10" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setQuickMenuOpen(false);
+                      setWallpaperModalOpen(true);
+                    }}
+                    className="flex min-h-[38px] items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-cyan-200 transition-colors hover:bg-cyan-500/15 hover:text-white whitespace-nowrap"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                    <span>Ảnh nền &amp; Lớp phủ</span>
+                  </button>
                 </div>
               )}
             </div>
@@ -11028,6 +11167,7 @@ export default function App() {
                 onNotify={showBanner}
                 onDownloadImage={handleDownloadImage}
                 onAttachSeedreamToChat={handleAttachSeedreamToChat}
+                onOpenWallpaperModal={() => setWallpaperModalOpen(true)}
               />
             )}
 
@@ -11941,6 +12081,24 @@ export default function App() {
         onConfirm={confirmDialog.onConfirm}
         onCancel={confirmDialog.onCancel}
         onDismiss={() => setConfirmDialog((d) => ({ ...d, open: false }))}
+      />
+
+      {/* Global Wallpaper Manager Modal (shared across Lobby, Config, Setup, Preset, Context, Story) */}
+      <LobbyWallpaperModal
+        open={wallpaperModalOpen}
+        settings={wallpaperSettings}
+        activeSlotId={activeWallpaper.slotId}
+        legacyLobbyBgDataUrl={state.lobbyBgDataUrl}
+        isUploadingSlot={uploadingWallpaperSlot}
+        uploadError={wallpaperUploadError}
+        onClose={() => setWallpaperModalOpen(false)}
+        onSelectSlot={handleSelectWallpaperSlot}
+        onUploadForSlot={(slotId, file) =>
+          void handleUploadWallpaperForSlot(slotId, file)
+        }
+        onResetSlot={handleResetWallpaperSlot}
+        onResetAllToDefault={handleResetAllWallpapersToDefault}
+        onChangeOverlayOpacity={handleChangeWallpaperOverlayOpacity}
       />
     </div>
   );
